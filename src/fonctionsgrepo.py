@@ -70,20 +70,43 @@ def collecte(duree_farm):
             if city not in non_farm_cities:
                 delay()
                 try:
-                    ids = [btn.get_attribute("id") for btn in driver.find_elements(By.CLASS_NAME, "claim")]
-                    for bid in ids:
-                        try:
-                            driver.find_element(By.ID, bid).click()
-                            delay()
-                            WebDriverWait(driver, 20).until(EC.element_to_be_clickable(((By.CLASS_NAME, "btn_claim_resources")))).click()
-                            delay()
-                            driver.find_element(By.XPATH,"//div[@class='btn_wnd close']").click()
-                            #print("ressources récupérées")
-                            delay()
-                        except StaleElementReferenceException:
-                            print(f"L’élément {bid} est stale, je réessaye")
-                            driver.find_element(By.ID, bid).click()
-                    print('Ressources récupérées dans ', str(city), ' à  {}'.format(datetime.now().time()))
+                    ids1 = [btn.get_attribute("id") for btn in driver.find_elements(By.CLASS_NAME, "claim")]
+                    items2 = driver.find_elements(By.CSS_SELECTOR, "div.farmtown_owned_on_same_island")
+                    ids2 = []
+                    for tile in items2:
+                        # Vérifie s'il reste au moins une barre marquée "not"
+                        not_bars = tile.find_elements(By.CSS_SELECTOR, "span.res_available.not")
+                        if not not_bars:
+                            tile_id = tile.get_attribute("id")
+                            if tile_id:
+                                ids2.append(tile_id)
+                    if len(ids1)>0:
+                        for id in ids1:
+                            try:
+                                driver.find_element(By.ID, id).click()
+                                delay()
+                                WebDriverWait(driver, 20).until(EC.element_to_be_clickable(((By.CLASS_NAME, "btn_claim_resources")))).click()
+                                delay()
+                                driver.find_element(By.XPATH,"//div[@class='btn_wnd close']").click()
+                                #print("ressources récupérées")
+                                delay()
+                            except StaleElementReferenceException:
+                                print(f"L’élément {id} est stale, je réessaye")
+                                driver.find_element(By.ID, id).click()
+                        print('Ressources récupérées dans ', str(city), ' à  {}'.format(datetime.now().time()))
+                    elif len(ids2)>0:
+                        for id in ids2:
+                            try:
+                                driver.find_element(By.ID, id).click()
+                                delay()
+                                WebDriverWait(driver, 20).until(EC.element_to_be_clickable(((By.ID, "claim_info")))).click()
+                                delay()
+                                WebDriverWait(driver, 20).until(EC.element_to_be_clickable(((By.CLASS_NAME, "farm_claim_button")))).click()
+                                #print("ressources récupérées")
+                                delay()
+                            except StaleElementReferenceException:
+                                pass
+                        print('Ressources récupérées dans ', str(city), ' à  {}'.format(datetime.now().time()))
                 except Exception as e:
                     print(e.msg)
                 next_city()
@@ -94,10 +117,26 @@ def collecte(duree_farm):
         reconnect()
 
 
+RESOURCE_TYPES = ("wood", "stone", "iron")
+def get_res():
+    bar = driver.find_element(By.CSS_SELECTOR, "div.ui_resources_bar")
+    values = []
+    for res_type in RESOURCE_TYPES:
+        text = bar.find_element(By.CSS_SELECTOR, f"div.indicator[data-type='{res_type}'] div.amount").text
+        digits = "".join(ch for ch in text if ch.isdigit())
+        values.append(int(digits) if digits else 0)
+    return values  # [bois, pierre, argent]
+
+
 flag = True
 def init_commerce():
-    print("procédure d'initialisation en cours")
-
+    print("Initialisation du commerce en cours ...")
+    ressources = {}      # "city_name" : [bois, pierre, argent]
+    city = selected_city()
+    while city not in ressources:
+        ressources[city] = get_res()
+        next_city()
+        city = selected_city()
 
 
 def commerce():
